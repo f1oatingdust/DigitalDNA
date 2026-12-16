@@ -1,0 +1,7 @@
+// 独立字符串参考实现：不调用内核的地址解码或更新方法。
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const path=require('path');
+const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'../demo/DNA-GENESIS-003.html'),'utf8');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];const sandbox={module:{exports:{}}};vm.runInNewContext(script,sandbox);const World=sandbox.module.exports;
+function reference(bits,n){const k=Math.log2(n),w=1+2*k;const rows=bits.match(new RegExp('.{'+w+'}','g'));const addr=(row,b)=>parseInt(row.slice(1+b*k,1+(b+1)*k).split('').reverse().join(''),2);const next=rows.map(row=>Array.from({length:w},(_,j)=>rows[addr(row,0)][j]==='1'&&rows[addr(row,1)][(j+1)%w]==='1'?'0':'1').join(''));return {bits:next.join(''),rewired:rows.reduce((sum,row,i)=>sum+Number(addr(row,0)!==addr(next[i],0))+Number(addr(row,1)!==addr(next[i],1)),0)}}
+for(const n of [32,64,128,256]){let comparisons=0,rewired=0;for(const seed of [0,1,12345,987654321]){const a=new World(n,seed),b=new World(n,1);for(let t=0;t<100;t++){const before=a.s.join(''),expected=reference(before,n);b.load(before);a.step();b.step();assert.equal(a.s.join(''),expected.bits);assert.equal(b.s.join(''),expected.bits);assert.equal(a.rewired,expected.rewired);assert.equal(a.changed,[...before].filter((v,i)=>v!==expected.bits[i]).length);comparisons+=before.length;rewired+=a.rewired;}assert.throws(()=>b.load('x'));}console.log(JSON.stringify({n,steps:400,comparisons,rewired}));}
